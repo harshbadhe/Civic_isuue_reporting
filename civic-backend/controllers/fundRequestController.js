@@ -9,7 +9,7 @@ import { generateDataHash } from '../utils/blockchainService.js';
  */
 export const requestFunds = async (req, res) => {
   try {
-    const { issueId, totalAmountRequested, justification, breakdown, submittedBy, requestedTimeline, budgetLineItem, supportDocumentsUrls } = req.body;
+    const { issueId, totalAmountRequested, justification, breakdown, submittedBy, requestedTimeline, budgetLineItem, supportDocumentsUrls, blockchainTransactionHash } = req.body;
 
     // Validate issue exists
     const issue = await Issue.findById(issueId);
@@ -32,7 +32,8 @@ export const requestFunds = async (req, res) => {
       requestedTimeline: new Date(requestedTimeline),
       budgetLineItem,
       supportDocumentsUrls: supportDocumentsUrls || [],
-      status: 'REQUESTED'
+      status: 'REQUESTED',
+      blockchainTransactionHash: blockchainTransactionHash || ''
     });
 
     await fundRequest.save();
@@ -48,10 +49,11 @@ export const requestFunds = async (req, res) => {
       issueId,
       recordType: 'FUND_REQUESTED',
       blockchainHash: dataHash,
-      transactionHash: '',
+      transactionHash: blockchainTransactionHash || '',
       contractAddress: process.env.BLOCKCHAIN_CONTRACT_ADDRESS,
       dataHash,
-      verified: false
+      verified: !!blockchainTransactionHash,
+      verificationTimestamp: blockchainTransactionHash ? new Date() : null
     });
 
     res.status(201).json({

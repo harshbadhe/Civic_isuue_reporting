@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { ChevronDown, MapPin, Calendar, User, AlertCircle, CheckCircle, Clock } from 'lucide-react';
+import { ChevronDown, MapPin, Calendar, User, AlertCircle, CheckCircle, Clock, Scale, Shield } from 'lucide-react';
 
 const IssueTrackingTimeline = ({ issueId }) => {
   const [issue, setIssue] = useState(null);
@@ -8,6 +8,8 @@ const IssueTrackingTimeline = ({ issueId }) => {
   const [expenses, setExpenses] = useState([]);
   const [completion, setCompletion] = useState(null);
   const [isIllegal, setIsIllegal] = useState(false);
+  const [legalAction, setLegalAction] = useState(null);
+  const [blockchainRecords, setBlockchainRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -29,6 +31,8 @@ const IssueTrackingTimeline = ({ issueId }) => {
       setExpenses(data.expenses);
       setCompletion(data.completion);
       setIsIllegal(data.isIllegal || false);
+      setLegalAction(data.legalAction || null);
+      setBlockchainRecords(data.blockchainRecords || []);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load issue details');
     } finally {
@@ -163,9 +167,77 @@ const IssueTrackingTimeline = ({ issueId }) => {
                 {action.costIncurred > 0 && (
                   <p className="text-sm text-gray-700 mt-2"><strong>Cost:</strong> ₹{action.costIncurred}</p>
                 )}
+                {action.blockchainTransactionHash && (
+                  <p className="text-xs text-blue-500 mt-2 flex items-center gap-1">
+                    <Shield className="w-3 h-3" /> Blockchain TX: {action.blockchainTransactionHash.slice(0, 24)}...
+                  </p>
+                )}
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Legal Action Section (for illegal reports) */}
+      {isIllegal && legalAction && (
+        <div className="mb-8 p-5 bg-red-50 border border-red-200 rounded-lg">
+          <h3 className="text-lg font-bold text-red-900 mb-4 flex items-center gap-2">
+            <Scale className="w-5 h-5" />
+            Legal Action Taken
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs text-gray-500 font-medium">Action Type</p>
+              <p className="font-semibold text-gray-900">{legalAction.actionType}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 font-medium">IPC Section</p>
+              <p className="font-semibold text-gray-900">{legalAction.ipcSection}</p>
+            </div>
+            {legalAction.firNumber && (
+              <div>
+                <p className="text-xs text-gray-500 font-medium">FIR Number</p>
+                <p className="font-semibold text-gray-900">{legalAction.firNumber}</p>
+              </div>
+            )}
+            <div>
+              <p className="text-xs text-gray-500 font-medium">Officer Name</p>
+              <p className="font-semibold text-gray-900">{legalAction.officerName}</p>
+            </div>
+            {legalAction.penaltyAmount > 0 && (
+              <div>
+                <p className="text-xs text-gray-500 font-medium">Penalty Amount</p>
+                <p className="font-semibold text-orange-700">₹{legalAction.penaltyAmount.toLocaleString()}</p>
+              </div>
+            )}
+            {legalAction.actionDate && (
+              <div>
+                <p className="text-xs text-gray-500 font-medium">Action Date</p>
+                <p className="font-semibold text-gray-900">{new Date(legalAction.actionDate).toLocaleDateString()}</p>
+              </div>
+            )}
+          </div>
+          {legalAction.actionDescription && (
+            <div className="mt-4">
+              <p className="text-xs text-gray-500 font-medium">Action Description</p>
+              <p className="text-sm text-gray-800 mt-1">{legalAction.actionDescription}</p>
+            </div>
+          )}
+          {legalAction.additionalRemarks && (
+            <div className="mt-3">
+              <p className="text-xs text-gray-500 font-medium">Additional Remarks</p>
+              <p className="text-sm text-gray-700 mt-1">{legalAction.additionalRemarks}</p>
+            </div>
+          )}
+          {legalAction.blockchainTransactionHash && (
+            <div className="mt-4 p-3 bg-white border border-green-200 rounded-lg flex items-start gap-2">
+              <Shield className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-green-800">Blockchain Verified</p>
+                <p className="text-xs text-gray-500 mt-1 break-all">TX: {legalAction.blockchainTransactionHash}</p>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -318,26 +390,43 @@ const IssueTrackingTimeline = ({ issueId }) => {
       )}
 
       {/* Blockchain Verification */}
-      {!isIllegal && (
-        <div className="p-4 bg-gray-50 border border-gray-300 rounded-lg">
-          <h3 className="font-semibold text-gray-900 mb-2">🔗 Blockchain Verification</h3>
-          {issue.blockchainVerified ? (
+      <div className="p-4 bg-gray-50 border border-gray-300 rounded-lg">
+        <h3 className="font-semibold text-gray-900 mb-2">🔗 Blockchain Verification</h3>
+        {(issue.blockchainVerified || blockchainRecords.length > 0) ? (
+          <div>
             <div className="flex items-center gap-2 text-green-700">
               <CheckCircle className="w-5 h-5" />
-              <span>All records verified on blockchain</span>
+              <span>Records verified on blockchain</span>
             </div>
-          ) : (
-            <div className="text-gray-700">
-              <p>Blockchain verification pending...</p>
-            </div>
-          )}
-          {issue.blockchainTransactionHash && (
-            <p className="text-xs text-gray-600 mt-2 break-all">
-              TX: {issue.blockchainTransactionHash}
-            </p>
-          )}
-        </div>
-      )}
+            {blockchainRecords.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {blockchainRecords.map((record, idx) => (
+                  <div key={idx} className="text-xs bg-white p-2 rounded border border-gray-200">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-gray-700">{record.recordType}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${record.verified ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                        {record.verified ? '✓ Verified' : 'Pending'}
+                      </span>
+                    </div>
+                    {record.transactionHash && (
+                      <p className="text-gray-500 mt-1 break-all">TX: {record.transactionHash}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="text-gray-700">
+            <p>Blockchain verification pending...</p>
+          </div>
+        )}
+        {issue.blockchainTransactionHash && blockchainRecords.length === 0 && (
+          <p className="text-xs text-gray-600 mt-2 break-all">
+            TX: {issue.blockchainTransactionHash}
+          </p>
+        )}
+      </div>
     </div>
   );
 };

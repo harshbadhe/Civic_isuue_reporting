@@ -33,6 +33,7 @@ const DashboardLayout = ({ children }) => {
 
         if (isSuperAdmin) {
             baseItems.push({ icon: FileText, label: 'District Reports', path: '/dashboard/district-reports' });
+            baseItems.push({ icon: Building2, label: 'Nagarpalika Reports', path: '/dashboard/nagarpalika-reports' });
             baseItems.push({ icon: CheckSquare, label: 'Pending Funds', path: '/dashboard/pending-funds' });
             baseItems.push({ icon: CheckSquare, label: 'Pending Approvals', path: '/dashboard/approvals' });
             baseItems.push({ icon: Users, label: 'Nagarpalikas', path: '/dashboard/nagarpalikas' });

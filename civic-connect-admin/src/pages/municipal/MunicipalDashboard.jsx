@@ -37,20 +37,26 @@ const MunicipalDashboard = () => {
 
                 const headers = { Authorization: `Bearer ${token}` };
 
-                // Fetch civic issues and illegal reports in parallel
-                const [civicRes, illegalRes] = await Promise.allSettled([
-                    fetch(`http://localhost:5000/api/issues/admin/all?${params}`, { headers }).then(r => r.json()),
-                    fetch(`http://localhost:5000/api/illegal/admin/all?${params}`, { headers }).then(r => r.json()),
-                ]);
+                if (isSuperAdmin) {
+                    // District authority only sees civic issues on this dashboard
+                    // Illegal reports are accessible via Nagarpalika Reports page
+                    const civicRes = await fetch(`http://localhost:5000/api/issues/admin/all?${params}`, { headers }).then(r => r.json());
+                    setIssues(Array.isArray(civicRes) ? civicRes.map(i => ({ ...i, _type: 'civic' })) : []);
+                } else {
+                    // Nagarpalika sees both civic + illegal
+                    const [civicRes, illegalRes] = await Promise.allSettled([
+                        fetch(`http://localhost:5000/api/issues/admin/all?${params}`, { headers }).then(r => r.json()),
+                        fetch(`http://localhost:5000/api/illegal/admin/all?${params}`, { headers }).then(r => r.json()),
+                    ]);
 
-                const civicIssues = civicRes.status === 'fulfilled' ? civicRes.value.map(i => ({ ...i, _type: 'civic' })) : [];
-                const illegalReports = illegalRes.status === 'fulfilled' ? illegalRes.value.map(i => ({ ...i, _type: 'illegal' })) : [];
+                    const civicIssues = civicRes.status === 'fulfilled' ? civicRes.value.map(i => ({ ...i, _type: 'civic' })) : [];
+                    const illegalReports = illegalRes.status === 'fulfilled' ? illegalRes.value.map(i => ({ ...i, _type: 'illegal' })) : [];
 
-                // Merge and sort by newest first
-                const all = [...civicIssues, ...illegalReports].sort(
-                    (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-                );
-                setIssues(all);
+                    const all = [...civicIssues, ...illegalReports].sort(
+                        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+                    );
+                    setIssues(all);
+                }
             } catch {}
             finally { setIsLoading(false); }
         };

@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import {
     ThumbsUp, MapPin, Calendar, Filter, Search,
     Car, Trash2, Droplets, Lightbulb, Construction,
     HelpCircle, ShieldAlert, AlertTriangle, CheckCircle2,
-    Clock, Loader2
+    Clock, Loader2, Megaphone, SlidersHorizontal, ArrowDownUp
 } from 'lucide-react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
@@ -27,7 +27,13 @@ const statusConfig = {
     RESOLVED:         { label: 'Resolved',      color: 'bg-green-50 text-green-600 border-green-200' },
 };
 
-import { Megaphone } from 'lucide-react';
+const statusFilters = [
+    { key: 'all',         label: 'All',         icon: SlidersHorizontal },
+    { key: 'latest',      label: 'Latest',      icon: Clock },
+    { key: 'pending',     label: 'Pending',     icon: AlertTriangle },
+    { key: 'in_progress', label: 'In Progress', icon: Loader2 },
+    { key: 'resolved',    label: 'Resolved',    icon: CheckCircle2 },
+];
 
 const IssuesFeed = () => {
     const { user } = useAuth();
@@ -36,6 +42,8 @@ const IssuesFeed = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('civic');
     const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [sortBy, setSortBy] = useState('most_supported'); // 'newest', 'most_supported'
     const [supporting, setSupporting] = useState(null);
 
     const token = localStorage.getItem('token');
@@ -86,10 +94,46 @@ const IssuesFeed = () => {
         finally { setSupporting(null); }
     };
 
-    const filtered = issues.filter(i =>
-        i.title?.toLowerCase().includes(search.toLowerCase()) ||
-        i.location?.toLowerCase().includes(search.toLowerCase())
-    );
+    // Status counts for the filter pills
+    const statusCounts = useMemo(() => ({
+        all: issues.length,
+        latest: issues.length, // same as all, just sorted differently
+        pending: issues.filter(i => i.status === 'SUBMITTED').length,
+        in_progress: issues.filter(i => i.status === 'IN_PROGRESS' || i.status === 'PENDING_FUNDS' || i.status === 'PENDING_APPROVAL').length,
+        resolved: issues.filter(i => i.status === 'APPROVED' || i.status === 'RESOLVED').length,
+    }), [issues]);
+
+    const filtered = useMemo(() => {
+        let result = [...issues];
+
+        // Status filter
+        if (statusFilter === 'pending') {
+            result = result.filter(i => i.status === 'SUBMITTED');
+        } else if (statusFilter === 'in_progress') {
+            result = result.filter(i => i.status === 'IN_PROGRESS' || i.status === 'PENDING_FUNDS' || i.status === 'PENDING_APPROVAL');
+        } else if (statusFilter === 'resolved') {
+            result = result.filter(i => i.status === 'APPROVED' || i.status === 'RESOLVED');
+        }
+
+        // Search filter
+        if (search) {
+            const s = search.toLowerCase();
+            result = result.filter(i =>
+                i.title?.toLowerCase().includes(s) ||
+                i.location?.toLowerCase().includes(s)
+            );
+        }
+
+        // Sort: 'latest' filter always sorts by date; otherwise respect sortBy toggle
+        if (statusFilter === 'latest' || sortBy === 'newest') {
+            result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        } else {
+            // Default: most supported first (most raised issues on top)
+            result.sort((a, b) => (b.supporters?.length || 0) - (a.supporters?.length || 0));
+        }
+
+        return result;
+    }, [issues, statusFilter, search, sortBy]);
 
     return (
         <DashboardLayout>
@@ -102,29 +146,67 @@ const IssuesFeed = () => {
                     </p>
                 </div>
 
-                {/* Tabs + Search */}
+                {/* Category Tabs + Search */}
                 <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
                     <div className="flex bg-neutral-100 rounded-xl p-1">
                         {['civic', 'illegal'].map(tab => (
                             <button
                                 key={tab}
-                                onClick={() => setActiveTab(tab)}
+                                onClick={() => { setActiveTab(tab); setStatusFilter('all'); }}
                                 className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${activeTab === tab ? 'bg-white text-primary shadow-sm' : 'text-neutral-500 hover:text-neutral-700'}`}
                             >
                                 {tab === 'civic' ? 'Civic Issues' : 'Illegal Activities'}
                             </button>
                         ))}
                     </div>
-                    <div className="relative w-full sm:w-64">
-                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                        <input
-                            type="text"
-                            placeholder="Search issues..."
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-200 rounded-xl bg-white focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/30"
-                        />
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="relative flex-1 sm:w-56">
+                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                            <input
+                                type="text"
+                                placeholder="Search issues..."
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
+                                className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-200 rounded-xl bg-white focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/30"
+                            />
+                        </div>
+                        {/* Sort toggle */}
+                        <button
+                            onClick={() => setSortBy(s => s === 'newest' ? 'most_supported' : 'newest')}
+                            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-neutral-200 rounded-xl bg-white hover:bg-neutral-50 text-neutral-600 transition-all shrink-0"
+                            title={sortBy === 'newest' ? 'Sorted by newest' : 'Sorted by most supported'}
+                        >
+                            <ArrowDownUp size={14} />
+                            {sortBy === 'newest' ? 'Newest' : 'Top'}
+                        </button>
                     </div>
+                </div>
+
+                {/* Status Filter Pills */}
+                <div className="flex flex-wrap gap-2">
+                    {statusFilters.map(f => {
+                        const isActive = statusFilter === f.key;
+                        const count = statusCounts[f.key];
+                        return (
+                            <button
+                                key={f.key}
+                                onClick={() => setStatusFilter(f.key)}
+                                className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full border transition-all ${
+                                    isActive
+                                        ? 'bg-secondary text-white border-secondary shadow-sm shadow-secondary/20'
+                                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-secondary/40 hover:text-secondary'
+                                }`}
+                            >
+                                <f.icon size={13} className={isActive ? 'text-white' : ''} />
+                                {f.label}
+                                <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                    isActive ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-500'
+                                }`}>
+                                    {f.key === 'latest' ? '' : count}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Issues List */}
@@ -136,13 +218,28 @@ const IssuesFeed = () => {
                     <div className="text-center py-20 text-neutral-400">
                         <AlertTriangle size={32} className="mx-auto mb-3 opacity-40" />
                         <p className="font-medium text-neutral-600">No issues found</p>
-                        <p className="text-sm mt-1">Be the first to report an issue in your area.</p>
-                        <Link to="/report-civic-issue" className="inline-block mt-4 px-5 py-2.5 bg-secondary text-white text-sm font-semibold rounded-xl hover:bg-secondary/90 transition-all">
-                            Report an Issue
-                        </Link>
+                        <p className="text-sm mt-1">
+                            {statusFilter !== 'all'
+                                ? `No ${statusFilters.find(f => f.key === statusFilter)?.label.toLowerCase()} issues at the moment.`
+                                : 'Be the first to report an issue in your area.'
+                            }
+                        </p>
+                        {statusFilter !== 'all' ? (
+                            <button
+                                onClick={() => setStatusFilter('all')}
+                                className="inline-block mt-4 px-5 py-2.5 bg-secondary text-white text-sm font-semibold rounded-xl hover:bg-secondary/90 transition-all"
+                            >
+                                Clear Filter
+                            </button>
+                        ) : (
+                            <Link to="/report-civic-issue" className="inline-block mt-4 px-5 py-2.5 bg-secondary text-white text-sm font-semibold rounded-xl hover:bg-secondary/90 transition-all">
+                                Report an Issue
+                            </Link>
+                        )}
                     </div>
                 ) : (
                     <div className="space-y-4">
+                        <p className="text-xs text-neutral-400 font-medium">{filtered.length} issue{filtered.length !== 1 ? 's' : ''} found</p>
                         {filtered.map((issue, index) => {
                             const issueType = issue.issueType || issue.category;
                             const Icon = issueTypeIcons[issueType] || HelpCircle;
