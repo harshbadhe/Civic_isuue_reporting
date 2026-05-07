@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Plus, Trash2, Upload, X } from 'lucide-react';
+import { Plus, Trash2, Upload, X, Shield, Loader2 } from 'lucide-react';
+import { getContract } from '../../utils/blockchain';
 
 const FundRequestForm = ({ issueId, issueTitle, onFundRequested, onClose }) => {
   const [formData, setFormData] = useState({
@@ -134,6 +135,37 @@ const FundRequestForm = ({ issueId, issueTitle, onFundRequested, onClose }) => {
 
     try {
       setLoading(true);
+
+      // --- MetaMask Blockchain Transaction ---
+      let txHash = '';
+      try {
+        const contract = await getContract();
+        let bnIssueId = 1;
+        try { bnIssueId = BigInt('0x' + issueId); } catch(e) {}
+
+        // Record fund request on blockchain as an action point
+        const breakdownSummary = formData.breakdown.map(b => `${b.itemName}: ₹${b.amount}`).join(', ');
+        const blockchainDescription = `FUND_REQUEST: ₹${formData.totalAmountRequested} | ${formData.justification} | Breakdown: ${breakdownSummary}`;
+        const tx = await contract.addActionPoint(
+          bnIssueId,
+          blockchainDescription,
+          formData.submittedBy || 'Officer',
+          supportDocuments
+        );
+        await tx.wait();
+        txHash = tx.hash;
+      } catch (bcError) {
+        console.error('Blockchain error:', bcError);
+        if (bcError.message?.includes('MetaMask')) {
+          alert(bcError.message);
+          setLoading(false);
+          return;
+        }
+        const proceed = window.confirm('Blockchain transaction failed. Continue saving to database anyway?');
+        if (!proceed) { setLoading(false); return; }
+      }
+
+      // --- Backend Submission ---
       const token = localStorage.getItem('adminToken');
       const response = await axios.post(`http://localhost:5000/api/funds`, {
         issueId,
@@ -143,7 +175,8 @@ const FundRequestForm = ({ issueId, issueTitle, onFundRequested, onClose }) => {
         submittedBy: formData.submittedBy,
         supportDocumentsUrls: supportDocuments,
         requestedTimeline: formData.requestedTimeline,
-        budgetLineItem: formData.budgetLineItem
+        budgetLineItem: formData.budgetLineItem,
+        blockchainTransactionHash: txHash
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -389,6 +422,15 @@ const FundRequestForm = ({ issueId, issueTitle, onFundRequested, onClose }) => {
             </div>
           </div>
 
+          {/* Blockchain Notice */}
+          <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-lg flex items-start gap-3">
+            <Shield className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-emerald-700">
+              <span className="font-bold">Blockchain Transparency:</span> This fund request will be recorded on the blockchain
+              via MetaMask before being sent to the District Authority. The transaction serves as an immutable proof of the request.
+            </p>
+          </div>
+
           {/* Submit Button */}
           <div className="flex gap-3 justify-end border-t pt-6">
             <button
@@ -401,9 +443,14 @@ const FundRequestForm = ({ issueId, issueTitle, onFundRequested, onClose }) => {
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400"
+              className="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 flex items-center gap-2"
             >
-              {loading ? 'Submitting...' : 'Submit Fund Request'}
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Recording on Blockchain...
+                </>
+              ) : 'Submit Fund Request'}
             </button>
           </div>
         </form>

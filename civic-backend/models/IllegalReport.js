@@ -7,6 +7,18 @@ const updateSchema = new mongoose.Schema({
   timestamp: { type: Date, default: Date.now },
 });
 
+const legalActionSchema = new mongoose.Schema({
+  actionType: { type: String }, // e.g., 'FIR Filed', 'Notice Issued', 'Demolition Order', etc.
+  ipcSection: { type: String }, // e.g., 'IPC Section 268'
+  firNumber: { type: String, default: '' },
+  actionDescription: { type: String },
+  actionDate: { type: Date },
+  officerName: { type: String },
+  penaltyAmount: { type: Number, default: 0 },
+  additionalRemarks: { type: String, default: '' },
+  blockchainTransactionHash: { type: String, default: '' },
+});
+
 const illegalReportSchema = new mongoose.Schema(
   {
     title: { type: String, required: true },
@@ -29,6 +41,7 @@ const illegalReportSchema = new mongoose.Schema(
     },
     supporters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     updates: [updateSchema],
+    legalAction: legalActionSchema,
   },
   { timestamps: true }
 );

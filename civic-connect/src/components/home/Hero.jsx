@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import Button from '../common/Button';
 import { ArrowRight, MapPin } from 'lucide-react';
 
@@ -43,12 +44,16 @@ const Hero = () => {
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                        <Button variant="primary" className="w-full sm:w-auto text-lg shadow-blue-500/25 shadow-xl">
-                            Report an Issue <ArrowRight size={20} />
-                        </Button>
-                        <Button variant="outline" className="w-full sm:w-auto text-lg">
-                            Track Complaint
-                        </Button>
+                        <Link to="/report-civic-issue">
+                            <Button variant="primary" className="w-full sm:w-auto text-lg shadow-blue-500/25 shadow-xl">
+                                Report an Issue <ArrowRight size={20} />
+                            </Button>
+                        </Link>
+                        <Link to="/dashboard/reports">
+                            <Button variant="outline" className="w-full sm:w-auto text-lg">
+                                Track Complaint
+                            </Button>
+                        </Link>
                     </div>
 
                     <div className="mt-16 flex items-center justify-center gap-8 text-gray-400 text-sm font-medium">

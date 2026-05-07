@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Calendar, User, CheckCircle2, Clock, Camera, Loader2, DollarSign, Receipt, Shield, ChevronDown, ChevronUp, FileText, Link as LinkIcon } from 'lucide-react';
+import { ArrowLeft, MapPin, Calendar, User, CheckCircle2, Clock, Camera, Loader2, DollarSign, Receipt, Shield, ChevronDown, ChevronUp, FileText, Link as LinkIcon, Scale } from 'lucide-react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import Button from '../../components/common/Button';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { getContract } from '../../utils/blockchain';
 import FundRequestForm from '../../components/funds/FundRequestForm';
 import RecordExpenseForm from '../../components/expenses/RecordExpenseForm';
+import LegalActionForm from '../../components/legal/LegalActionForm';
 
 const statusColors = {
     SUBMITTED:        'bg-slate-100 text-slate-600 border-slate-200',
@@ -40,6 +41,7 @@ const ReportDetail = () => {
     // Modal states
     const [showFundRequestForm, setShowFundRequestForm] = useState(false);
     const [showExpenseForm, setShowExpenseForm] = useState(false);
+    const [showLegalActionForm, setShowLegalActionForm] = useState(false);
 
     // Transparency data
     const [transparencyData, setTransparencyData] = useState(null);
@@ -106,16 +108,17 @@ const ReportDetail = () => {
         setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
     };
 
-    const updateStatus = async (status, note) => {
+    const updateStatus = async (status, note, extraBody = {}) => {
         if (!note && status !== 'IN_PROGRESS') {
             alert('Please provide official remarks before taking this action.');
             return;
         }
         setIsUpdating(true);
         try {
-            let txHash = '';
-            // MetaMask Integration (Only for civic issues for now)
-            if (!isIllegal) {
+            let txHash = extraBody.transactionHash || '';
+
+            // MetaMask Integration — for both civic AND illegal issues
+            if (!txHash) {
                 try {
                     const contract = await getContract();
                     let bnIssueId = 1;
@@ -133,7 +136,7 @@ const ReportDetail = () => {
                     txHash = tx.hash;
                 } catch (bcError) {
                     console.error("Blockchain error:", bcError);
-                    if (bcError.message.includes('MetaMask')) {
+                    if (bcError.message?.includes('MetaMask')) {
                        alert(bcError.message);
                        setIsUpdating(false);
                        return;
@@ -149,7 +152,7 @@ const ReportDetail = () => {
             const res = await fetch(`${apiBase}/${id}/status`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ status, note: note || `Status updated to ${status}`, transactionHash: txHash }),
+                body: JSON.stringify({ status, note: note || `Status updated to ${status}`, transactionHash: txHash, ...extraBody }),
             });
             const data = await res.json();
             if (res.ok) {
@@ -173,6 +176,15 @@ const ReportDetail = () => {
         setShowExpenseForm(false);
         // Refresh transparency data
         fetchTransparencyData();
+    };
+
+    const handleLegalActionSubmitted = (actionData) => {
+        setShowLegalActionForm(false);
+        // actionData has { status, note, transactionHash, legalAction }
+        updateStatus(actionData.status, actionData.note, {
+            transactionHash: actionData.transactionHash,
+            legalAction: actionData.legalAction
+        });
     };
 
     if (isLoading) return (
@@ -582,8 +594,9 @@ const ReportDetail = () => {
 
                                 {!isSuperAdmin && report.status === 'IN_PROGRESS' && isIllegal && (
                                     <div className="space-y-2">
-                                        <Button onClick={() => updateStatus('RESOLVED', officialNote || 'Issue resolved by Nagarpalika.')} variant="primary" className="w-full bg-green-600 hover:bg-green-700" disabled={isUpdating}>
-                                            {isUpdating ? <Loader2 size={16} className="animate-spin mx-auto" /> : 'Mark as Resolved'}
+                                        <Button onClick={() => setShowLegalActionForm(true)} variant="primary" className="w-full bg-red-600 hover:bg-red-700" disabled={isUpdating}>
+                                            <Scale size={16} className="mr-1 inline" />
+                                            {isUpdating ? <Loader2 size={16} className="animate-spin mx-auto" /> : 'Take Legal Action & Resolve'}
                                         </Button>
                                     </div>
                                 )}
@@ -678,6 +691,15 @@ const ReportDetail = () => {
                     fundApprovalId={report.fundApprovalId || null}
                     onExpenseAdded={handleExpenseAdded}
                     onClose={() => setShowExpenseForm(false)}
+                />
+            )}
+
+            {showLegalActionForm && (
+                <LegalActionForm
+                    reportId={id}
+                    reportTitle={report.title}
+                    onActionSubmitted={handleLegalActionSubmitted}
+                    onClose={() => setShowLegalActionForm(false)}
                 />
             )}
         </DashboardLayout>

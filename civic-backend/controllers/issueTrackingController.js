@@ -108,8 +108,12 @@ export const getIssueFullDetails = async (req, res) => {
         category: 'Update',
         performedBy: 'System/Admin',
         actionDate: update.timestamp,
-        statusAfterAction: update.status
+        statusAfterAction: update.status,
+        blockchainTransactionHash: update.transactionHash || ''
       }));
+
+      // Fetch blockchain records for illegal reports too
+      blockchainRecords = await BlockchainRecord.find({ issueId }).sort({ createdAt: 1 });
     } else {
       actionPoints = await ActionPoint.find({ issueId }).sort({ createdAt: 1 });
       expenses = await Expense.find({ issueId }).sort({ createdAt: 1 });
@@ -134,6 +138,7 @@ export const getIssueFullDetails = async (req, res) => {
       completion,
       blockchainRecords,
       isIllegal,
+      legalAction: isIllegal ? (issue.legalAction || null) : null,
       costSummary: {
         allocatedBudget: issue.allocatedBudget || 0,
         totalExpenses,

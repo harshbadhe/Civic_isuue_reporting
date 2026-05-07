@@ -126,7 +126,7 @@ export const getIllegalReportById = async (req, res) => {
 // @access  Protected (admin — Nagarpalika)
 export const updateIllegalStatus = async (req, res) => {
   try {
-    const { status, note, transactionHash } = req.body;
+    const { status, note, transactionHash, legalAction } = req.body;
 
     if (!['SUBMITTED', 'IN_PROGRESS', 'RESOLVED'].includes(status)) {
       return res.status(400).json({
@@ -139,12 +139,21 @@ export const updateIllegalStatus = async (req, res) => {
 
     report.status = status;
     report.updates.push({ status, note: note || `Status updated to ${status}`, transactionHash });
+
+    // Store legal action details when resolving
+    if (status === 'RESOLVED' && legalAction) {
+      report.legalAction = {
+        ...legalAction,
+        blockchainTransactionHash: transactionHash || '',
+      };
+    }
+
     await report.save();
 
     if (transactionHash) {
       await BlockchainRecord.create({
         issueId: report._id,
-        recordType: `STATUS_${status}`,
+        recordType: `ILLEGAL_${status}`,
         transactionHash: transactionHash,
         verified: true,
         verificationTimestamp: new Date()
